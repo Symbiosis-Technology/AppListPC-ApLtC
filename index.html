@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ApLt PC — 干净、克制的 Windows 应用管理</title>
+<meta name="description" content="ApLt PC 是一个 Windows 应用与进程管理工具：已装程序名称、版本、发布者、路径一目了然，支持实时搜索、进程管理、程序访问锁。深色玻璃界面，无广告，纯本地运行。">
+<link rel="icon" href="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/V9KKbfCDfoMojtx7DEDckPA7n7g">
+<link rel="preconnect" href="https://miaoda.feishu.cn">
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@300;400;500;600;700&display=swap">
+<script>
+  // 桌面端访问控制：头部尽早判定，在 <html> 上打标记，避免主内容闪烁
+  (function(){
+    function detectDesktop(){
+      var ua = (navigator.userAgent || '').toLowerCase();
+      var platform = (navigator.platform || '').toLowerCase();
+      var touch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+      var mobileUA = /android|iphone|ipad|ipod|mobile|harmonyos|windows phone|miui|huawei|honor|oppo|vivo|oneplus|realme/.test(ua);
+      var mobilePlatform = /android|iphone|ipad|ipod/.test(platform);
+      var narrow = window.innerWidth < 768;
+      return !(mobileUA || mobilePlatform || (touch && narrow));
+    }
+    window.__isDesktop = detectDesktop();
+    var root = document.documentElement;
+    if(window.__isDesktop){ root.classList.add('allow'); } else { root.classList.add('block'); }
+  })();
+</script>
+<style>
+:root{
+  --blue:#0B57D0;
+  --blue-bright:#4C8DFF;
+  --blue-soft:#DCE9FF;
+  --cyan:#00A3C4;
+  --ink:#08111F;
+  --ink-2:#101A2D;
+  --light:#F5F8FF;
+  --light-2:#EAF0FD;
+  --paper:#FFFFFF;
+  --muted:#5B6B85;
+  --line:rgba(8,17,31,.10);
+  --line-dark:rgba(255,255,255,.12);
+  --radius:26px;
+  --max:1160px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+header[id],section[id]{scroll-margin-top:96px}
+body{
+  font-family:"Inter","Noto Sans SC",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  background:var(--ink);
+  color:#F7FAFF;
+  -webkit-font-smoothing:antialiased;
+  overflow-x:hidden;
+}
+img{display:block;max-width:100%}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit}
+.container{width:min(var(--max),calc(100% - 48px));margin:0 auto}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+
+/* ===== 移动端拦截（防绕过加固） ===== */
+#block{display:none;position:fixed;inset:0;z-index:120;background:#07101E;align-items:center;justify-content:center;padding:24px}
+#block .box{max-width:380px;text-align:center;background:rgba(15,27,47,.66);border:1px solid rgba(255,255,255,.16);border-radius:24px;padding:40px 28px;backdrop-filter:blur(18px)}
+#block .box .big{width:64px;height:64px;margin:0 auto 20px;border-radius:20px;background:linear-gradient(135deg,#2E7CF6,#0B57D0);display:grid;place-items:center;color:#fff;font-size:28px}
+#block h2{font-size:22px;margin-bottom:10px}
+#block p{font-size:14px;color:rgba(236,244,255,.68)}
+html.block #app{display:none}
+html.block #block{display:flex}
+
+/* ===== 导航 ===== */
+.nav-wrap{
+  position:sticky;top:0;z-index:120;
+  padding:14px 0;
+  background:linear-gradient(180deg,rgba(4,10,20,.86),rgba(4,10,20,.50));
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  border-bottom:1px solid rgba(255,255,255,.06);
+}
+.nav{
+  display:flex;align-items:center;justify-content:space-between;gap:20px;
+  min-height:62px;padding:9px 12px 9px 14px;
+  background:rgba(12,23,42,.62);
+  border:1px solid rgba(255,255,255,.13);
+  border-radius:18px;
+  box-shadow:0 10px 40px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.09);
+}
+.brand{display:flex;align-items:center;gap:11px;min-width:0}
+.brand img{width:38px;height:38px;border-radius:50%;box-shadow:0 0 0 1px rgba(255,255,255,.25),0 8px 22px rgba(11,87,208,.45)}
+.brand-name{display:flex;flex-direction:column;line-height:1}
+.brand-name strong{font-size:19px;letter-spacing:-.02em}
+.brand-name small{font-size:9px;letter-spacing:.18em;color:rgba(255,255,255,.52);margin-top:5px}
+.nav-links{display:flex;align-items:center;gap:26px}
+.nav-links a{font-size:13.5px;color:rgba(255,255,255,.68);transition:color .2s}
+.nav-links a:hover{color:#fff}
+.nav-right{display:flex;align-items:center;gap:10px}
+.nav-version{font-size:11.5px;color:rgba(255,255,255,.52);padding:7px 11px;border:1px solid rgba(255,255,255,.12);border-radius:999px}
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:9px;
+  border-radius:999px;border:1px solid transparent;
+  font-weight:600;cursor:pointer;transition:transform .2s,box-shadow .2s,background .2s;white-space:nowrap;
+}
+.btn:hover{transform:translateY(-1px)}
+.btn:active{transform:translateY(0)}
+.btn-primary{
+  background:linear-gradient(135deg,#3D86FF 0%,#0B57D0 62%,#0846AE 100%);
+  color:#fff;padding:13px 22px;font-size:14px;
+  border-color:rgba(255,255,255,.20);
+  box-shadow:0 12px 30px rgba(11,87,208,.36), inset 0 1px 0 rgba(255,255,255,.24);
+}
+.btn-primary:hover{box-shadow:0 16px 36px rgba(11,87,208,.48), inset 0 1px 0 rgba(255,255,255,.28)}
+.btn-small{padding:9px 16px;font-size:12.5px}
+.btn-ghost{
+  background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.16);
+  color:rgba(255,255,255,.86);padding:13px 22px;font-size:14px;
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+}
+.btn-ghost:hover{background:rgba(255,255,255,.12)}
+.btn svg{width:16px;height:16px;flex:none}
+
+/* ===== 首屏 ===== */
+.hero{position:relative;padding:78px 0 54px;isolation:isolate;overflow:hidden}
+.hero-bg{position:absolute;inset:0;z-index:-2;pointer-events:none}
+.hero-bg::before{
+  content:"";position:absolute;inset:0;
+  background:
+    radial-gradient(52% 55% at 78% 20%,rgba(11,87,208,.42) 0%,rgba(11,87,208,0) 70%),
+    radial-gradient(40% 45% at 12% 8%,rgba(0,163,196,.18) 0%,rgba(0,163,196,0) 68%),
+    radial-gradient(46% 58% at 92% 84%,rgba(94,72,214,.18) 0%,rgba(94,72,214,0) 72%),
+    linear-gradient(180deg,#07101E 0%,#081426 58%,#07101E 100%);
+}
+.hero-bg::after{
+  content:"";position:absolute;inset:0;opacity:.42;
+  background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);
+  background-size:84px 84px;
+  mask-image:radial-gradient(70% 65% at 50% 42%,#000 0%,transparent 82%);
+  -webkit-mask-image:radial-gradient(70% 65% at 50% 42%,#000 0%,transparent 82%);
+}
+.orb{position:absolute;border-radius:50%;filter:blur(70px);opacity:.55}
+.orb-a{width:340px;height:340px;right:7%;top:12%;background:rgba(46,124,246,.35)}
+.orb-b{width:240px;height:240px;right:31%;bottom:4%;background:rgba(0,163,196,.18)}
+.hero-grid{display:grid;grid-template-columns:1.04fr .96fr;gap:44px;align-items:center}
+.eyebrow{
+  display:inline-flex;align-items:center;gap:9px;
+  padding:7px 12px 7px 7px;border-radius:999px;
+  background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.12);
+  font-size:10.5px;letter-spacing:.13em;color:rgba(255,255,255,.66);
+}
+.eyebrow .dot{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#2E7CF6,#0B57D0);font-size:9px;color:#fff;letter-spacing:0}
+.hero h1{margin:24px 0 22px;font-size:clamp(42px,5.7vw,76px);line-height:1.06;letter-spacing:-.045em;font-weight:700}
+.hero h1 em{font-style:normal;background:linear-gradient(105deg,#FFFFFF 8%,#BFD6FF 42%,#4C8DFF 94%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero-sub{max-width:520px;font-size:16px;line-height:1.85;color:rgba(236,244,255,.68);font-weight:300}
+.hero-sub strong{color:#fff;font-weight:500}
+.hero-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:32px}
+.hero-meta{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:22px;font-size:11.5px;color:rgba(255,255,255,.48)}
+.hero-meta span{display:inline-flex;align-items:center;gap:6px}
+.hero-meta i{width:4px;height:4px;border-radius:50%;background:rgba(76,141,255,.9)}
+
+/* 桌面窗口预览 */
+.stage{position:relative;min-height:650px;display:flex;align-items:center;justify-content:center}
+.win-wrap{position:relative;transform:rotate(1.5deg)}
+.win{
+  position:relative;width:340px;height:636px;padding:10px;
+  border-radius:34px;
+  background:linear-gradient(150deg,rgba(255,255,255,.30),rgba(255,255,255,.05) 38%,rgba(255,255,255,.16));
+  border:1px solid rgba(255,255,255,.30);
+  box-shadow:0 60px 110px rgba(0,0,0,.62),0 0 0 1px rgba(0,0,0,.40), inset 0 1px 1px rgba(255,255,255,.55);
+  backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);
+}
+.screen{
+  position:relative;height:100%;border-radius:26px;overflow:hidden;
+  background:linear-gradient(180deg,#0B1424 0%,#0A1322 100%);
+  border:1px solid rgba(255,255,255,.06);
+}
+.screen::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(80% 30% at 50% 0%,rgba(46,124,246,.13),transparent 70%)}
+.win-titlebar{display:flex;align-items:center;gap:6px;padding:13px 16px 0}
+.win-titlebar .wd{width:11px;height:11px;border-radius:50%}
+.wd.r{background:#FF5F57}.wd.y{background:#FEBC2E}.wd.g{background:#28C840}
+.win-titlebar .wt{margin-left:8px;font-size:10.5px;color:rgba(255,255,255,.45)}
+.app-top{display:flex;align-items:center;justify-content:space-between;padding:18px 18px 14px}
+.app-title{display:flex;align-items:center;gap:9px}
+.app-title img{width:30px;height:30px;border-radius:50%;box-shadow:0 0 0 1px rgba(255,255,255,.20)}
+.app-title .txt{display:flex;flex-direction:column;line-height:1.05}
+.app-title .txt strong{font-size:16px;letter-spacing:-.02em}
+.app-title .txt small{font-size:8.5px;letter-spacing:.14em;color:rgba(255,255,255,.36);margin-top:4px}
+.app-top .icon-btn{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.10)}
+.app-top .icon-btn svg{width:14px;height:14px;color:rgba(255,255,255,.6)}
+.search{
+  margin:4px 18px 10px;height:38px;border-radius:12px;
+  display:flex;align-items:center;gap:9px;padding:0 12px;
+  background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.09);color:rgba(255,255,255,.34);font-size:11px;
+}
+.search svg{width:14px;height:14px;color:rgba(76,141,255,.85)}
+.filters{display:flex;gap:7px;padding:2px 18px 12px}
+.chip{font-size:9.5px;padding:6px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.09);color:rgba(255,255,255,.48);background:rgba(255,255,255,.03)}
+.chip.active{background:rgba(46,124,246,.20);border-color:rgba(76,141,255,.42);color:#CFE2FF}
+.list-head{display:flex;justify-content:space-between;padding:0 19px 7px;font-size:8.5px;color:rgba(255,255,255,.32);letter-spacing:.04em}
+.list{display:flex;flex-direction:column;gap:2px;padding:0 8px}
+.row{display:flex;align-items:center;gap:11px;padding:9px 10px;border-radius:12px}
+.row:nth-child(2){background:rgba(255,255,255,.045)}
+.appicon{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-size:13px;font-weight:600;color:#fff;flex:none;position:relative;overflow:hidden}
+.appicon::after{content:"";position:absolute;inset:0;background:linear-gradient(145deg,rgba(255,255,255,.35),transparent 52%);opacity:.55}
+.appicon.a{background:linear-gradient(145deg,#3D7BF7,#123F9C)}
+.appicon.b{background:linear-gradient(145deg,#FF7A59,#B52B1C)}
+.appicon.c{background:linear-gradient(145deg,#38BDF8,#0369A1)}
+.appicon.d{background:linear-gradient(145deg,#A78BFA,#5B32C4)}
+.appicon.e{background:linear-gradient(145deg,#34D399,#047857)}
+.appicon.f{background:linear-gradient(145deg,#FBBF24,#B45309)}
+.appicon span{position:relative;z-index:1}
+.row .info{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.row .info strong{font-size:11.5px;font-weight:500;color:rgba(255,255,255,.88)}
+.row .info small{font-size:8.5px;color:rgba(255,255,255,.34);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .size{font-size:9px;color:rgba(255,255,255,.38);flex:none}
+.app-bottom{
+  position:absolute;left:14px;right:14px;bottom:12px;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:9px 13px;border-radius:14px;
+  background:rgba(16,28,48,.72);border:1px solid rgba(255,255,255,.10);backdrop-filter:blur(16px);
+}
+.app-bottom span{font-size:8.5px;color:rgba(255,255,255,.40)}
+.app-bottom strong{font-size:9px;color:#9FC4FF;font-weight:500}
+
+.float-card{
+  position:absolute;display:flex;align-items:center;gap:10px;
+  padding:11px 13px;border-radius:14px;
+  background:rgba(15,27,47,.66);border:1px solid rgba(255,255,255,.16);
+  box-shadow:0 18px 40px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.10);
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);z-index:3;
+}
+.float-card .fc-icon{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;background:rgba(46,124,246,.18);border:1px solid rgba(76,141,255,.25)}
+.float-card .fc-icon svg{width:13px;height:13px;color:#8FB9FF}
+.float-card .fc-text{display:flex;flex-direction:column;line-height:1.3}
+.float-card .fc-text span{font-size:9px;color:rgba(255,255,255,.42)}
+.float-card .fc-text strong{font-size:10.5px;font-weight:500;color:rgba(255,255,255,.88);margin-top:2px}
+.fc-1{left:-56px;top:94px}
+.fc-2{right:-62px;top:250px}
+.fc-3{left:-70px;bottom:116px}
+.dot-green{width:6px;height:6px;border-radius:50%;background:#34D399;box-shadow:0 0 8px rgba(52,211,153,.8)}
+.dot-blue{width:6px;height:6px;border-radius:50%;background:#4C8DFF;box-shadow:0 0 8px rgba(76,141,255,.8)}
+
+/* 数据条 */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);margin-top:64px;padding:24px 10px;border-top:1px solid rgba(255,255,255,.08);border-bottom:1px solid rgba(255,255,255,.08)}
+.stat{display:flex;flex-direction:column;gap:5px;padding:0 24px;border-left:1px solid rgba(255,255,255,.08)}
+.stat:first-child{border-left:0;padding-left:0}
+.stat b{font-size:26px;letter-spacing:-.03em;font-weight:600}
+.stat b small{font-size:11px;font-weight:400;color:rgba(255,255,255,.42);margin-left:4px;letter-spacing:0}
+.stat span{font-size:10.5px;color:rgba(255,255,255,.42);letter-spacing:.04em}
+
+/* ===== 功能（浅色） ===== */
+.section{padding:104px 0}
+.light{background:var(--light);color:var(--ink);position:relative;overflow:hidden}
+.light::before{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(50% 40% at 90% 0%,rgba(11,87,208,.10),transparent 70%),
+             radial-gradient(40% 30% at 0% 100%,rgba(0,163,196,.07),transparent 70%);
+}
+.section-head{position:relative;max-width:760px;margin-bottom:46px}
+.kicker{display:inline-flex;align-items:center;gap:8px;font-size:10px;letter-spacing:.16em;color:var(--blue);font-weight:600;text-transform:uppercase}
+.kicker .k-line{width:22px;height:1px;background:var(--blue)}
+.light h2{font-size:clamp(32px,4.2vw,54px);line-height:1.12;letter-spacing:-.04em;margin:16px 0 18px;font-weight:700;color:#0A1528}
+.light h2 em{font-style:normal;color:var(--blue)}
+.lead{font-size:15px;line-height:1.9;color:var(--muted);font-weight:300;max-width:620px}
+.features{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.card{
+  position:relative;display:flex;flex-direction:column;
+  padding:26px 24px 24px;border-radius:22px;
+  background:rgba(255,255,255,.82);border:1px solid rgba(11,87,208,.12);
+  box-shadow:0 12px 30px rgba(13,41,92,.055);
+  transition:transform .28s,box-shadow .28s,border-color .28s;overflow:hidden;
+}
+.card::after{content:"";position:absolute;width:140px;height:140px;right:-60px;top:-60px;border-radius:50%;background:radial-gradient(circle,rgba(46,124,246,.10),transparent 68%);pointer-events:none}
+.card:hover{transform:translateY(-4px);box-shadow:0 22px 46px rgba(13,41,92,.11);border-color:rgba(11,87,208,.24)}
+.card .ico{
+  width:44px;height:44px;border-radius:13px;display:grid;place-items:center;
+  background:linear-gradient(145deg,#EAF2FF,#D8E7FF);border:1px solid rgba(11,87,208,.16);
+  box-shadow:inset 0 1px 0 #fff,0 6px 14px rgba(11,87,208,.10);margin-bottom:20px;
+}
+.card .ico svg{width:20px;height:20px;color:var(--blue)}
+.card h3{font-size:17px;font-weight:600;letter-spacing:-.01em;margin-bottom:9px;color:#0B1526}
+.card p{font-size:12.5px;line-height:1.8;color:#5F6C82;font-weight:400}
+.snip{margin-top:16px;padding:9px 10px;border-radius:9px;background:#F1F5FE;border:1px solid #E2EAFB;font-size:10px;color:#31527F;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ===== 设计（深色） ===== */
+.design{position:relative;background:#060D19;overflow:hidden}
+.design::before{
+  content:"";position:absolute;inset:0;
+  background:radial-gradient(48% 54% at 82% 38%,rgba(11,87,208,.32),transparent 70%),
+             radial-gradient(36% 40% at 16% 84%,rgba(0,163,196,.12),transparent 72%);
+}
+.design .container{position:relative}
+.design-grid{display:grid;grid-template-columns:1.02fr .98fr;gap:60px;align-items:center}
+.dark h2{font-size:clamp(32px,4.2vw,54px);line-height:1.12;letter-spacing:-.04em;margin:16px 0 20px;font-weight:700}
+.dark h2 em{font-style:normal;background:linear-gradient(100deg,#DCEAFF,#78A9FF 60%,#2E7CF6);-webkit-background-clip:text;background-clip:text;color:transparent}
+.dark .lead{color:rgba(236,244,255,.60)}
+.kicker-dark{color:#84B2FF}
+.kicker-dark .k-line{background:#84B2FF}
+.checklist{margin-top:28px;display:grid;grid-template-columns:1fr 1fr;gap:13px 18px}
+.check{display:flex;align-items:flex-start;gap:9px}
+.check .tick{width:18px;height:18px;border-radius:50%;background:rgba(46,124,246,.14);border:1px solid rgba(76,141,255,.26);display:grid;place-items:center;flex:none;margin-top:1px}
+.check .tick svg{width:9px;height:9px;color:#8FB9FF}
+.check span{font-size:12px;line-height:1.65;color:rgba(236,244,255,.70)}
+.palette{display:flex;gap:10px;margin-top:30px;flex-wrap:wrap}
+.swatch{display:flex;flex-direction:column;gap:7px}
+.swatch i{width:56px;height:40px;border-radius:10px;border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
+.swatch span{font-size:9px;letter-spacing:.05em;color:rgba(255,255,255,.44);font-family:ui-monospace,Menlo,monospace}
+.dialog-stage{position:relative;min-height:470px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px}
+.dialog-glow{position:absolute;width:340px;height:340px;border-radius:50%;background:rgba(46,124,246,.26);filter:blur(70px)}
+.dialog{
+  position:relative;width:min(370px,100%);border-radius:28px;padding:24px 24px 18px;
+  background:linear-gradient(155deg,rgba(255,255,255,.20),rgba(255,255,255,.10));
+  border:1px solid rgba(255,255,255,.26);
+  box-shadow:0 40px 80px rgba(0,0,0,.46), inset 0 1px 0 rgba(255,255,255,.34);
+  backdrop-filter:blur(26px);-webkit-backdrop-filter:blur(26px);
+}
+.dialog-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.dialog-head h4{font-size:17px;font-weight:600;color:#fff}
+.dialog-head span{font-size:9px;color:rgba(255,255,255,.44);letter-spacing:.06em;font-family:ui-monospace,Menlo,monospace}
+.dialog-desc{font-size:11px;color:rgba(255,255,255,.50);line-height:1.7;margin-bottom:14px}
+.option{display:flex;align-items:center;gap:11px;padding:11px 10px;border-radius:12px;margin-bottom:5px}
+.option.selected{background:rgba(76,141,255,.14);border:1px solid rgba(76,141,255,.24)}
+.radio{width:17px;height:17px;border-radius:50%;border:1.5px solid rgba(255,255,255,.28);position:relative;flex:none}
+.radio.on{border-color:#8FB9FF;background:rgba(76,141,255,.22)}
+.radio.on::after{content:"";position:absolute;inset:4px;border-radius:50%;background:#A9CBFF}
+.option .opt-text{display:flex;flex-direction:column;gap:2px}
+.option .opt-text strong{font-size:11.5px;color:rgba(255,255,255,.86);font-weight:500}
+.option .opt-text small{font-size:9px;color:rgba(255,255,255,.38)}
+.dialog-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+.dialog-foot .d-btn{font-size:11px;padding:8px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.14);color:rgba(255,255,255,.62)}
+.dialog-foot .d-btn.primary{background:linear-gradient(135deg,#4C8DFF,#0B57D0);border-color:rgba(255,255,255,.20);color:#fff;box-shadow:0 8px 18px rgba(11,87,208,.30)}
+.dialog-note{margin-top:0;text-align:center;font-size:9.5px;color:rgba(255,255,255,.32);letter-spacing:.03em}
+
+/* ===== 兼容 ===== */
+.compat{background:var(--light-2)}
+.compat h2{font-size:clamp(32px,4.2vw,54px);line-height:1.12;letter-spacing:-.04em;margin:16px 0 18px;font-weight:700;color:#0A1528}
+.compat h2 em{font-style:normal;color:var(--blue)}
+.compat .lead{color:var(--muted)}
+.timeline{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:8px;position:relative}
+.timeline::before{content:"";position:absolute;left:24px;right:24px;top:40px;height:1px;background:linear-gradient(90deg,rgba(11,87,208,.16),rgba(11,87,208,.44),rgba(11,87,208,.16));pointer-events:none}
+.t-item{position:relative;padding-top:0}
+.t-dot{width:80px;height:80px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.78);border:1px solid rgba(11,87,208,.18);box-shadow:0 10px 24px rgba(11,87,208,.08),inset 0 1px 0 #fff;position:relative;z-index:1}
+.t-dot b{font-size:14px;color:var(--blue);letter-spacing:-.02em}
+.t-item h4{font-size:14.5px;font-weight:600;margin:20px 0 6px;color:#0B1526}
+.t-item p{font-size:11.5px;line-height:1.7;color:#65738B}
+.note{display:flex;gap:16px;align-items:flex-start;margin-top:34px;padding:22px 24px;border-radius:18px;background:rgba(255,255,255,.72);border:1px solid rgba(11,87,208,.16);box-shadow:0 10px 26px rgba(13,41,92,.05)}
+.note .note-ico{width:36px;height:36px;border-radius:10px;background:#FFF4E5;border:1px solid #FFE0B2;display:grid;place-items:center;flex:none}
+.note .note-ico svg{width:17px;height:17px;color:#B45309}
+.note-text{display:flex;flex-direction:column;gap:5px}
+.note-text strong{font-size:12.5px;color:#0B1526;font-weight:600}
+.note-text p{font-size:11.5px;line-height:1.75;color:#66748C}
+.note-text p b{color:#0B57D0;font-weight:600}
+
+/* ===== FAQ ===== */
+.faq-section{background:var(--light);padding-top:0}
+.faq-grid{display:grid;grid-template-columns:.78fr 1.22fr;gap:52px;align-items:start}
+.faq-left h2{font-size:clamp(30px,3.6vw,44px);line-height:1.14;letter-spacing:-.035em;margin:14px 0 14px;font-weight:700;color:#0A1528}
+.faq-left p{font-size:13px;line-height:1.8;color:var(--muted)}
+.faq-left a{display:inline-flex;align-items:center;gap:6px;margin-top:20px;font-size:11.5px;color:var(--blue);border-bottom:1px solid rgba(11,87,208,.25);padding-bottom:3px}
+details{border-bottom:1px solid rgba(8,17,31,.10);padding:0}
+details[open]{background:rgba(255,255,255,.55);border-radius:14px;border-bottom-color:transparent;padding:0 12px}
+summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:18px;padding:20px 2px;font-size:14px;font-weight:500;color:#101B2D}
+summary::-webkit-details-marker{display:none}
+summary .plus{width:22px;height:22px;border-radius:50%;border:1px solid rgba(11,87,208,.22);display:grid;place-items:center;flex:none;transition:transform .25s,background .25s}
+summary .plus svg{width:10px;height:10px;color:var(--blue);transition:transform .25s}
+details[open] summary .plus{background:rgba(11,87,208,.08)}
+details[open] summary .plus svg{transform:rotate(45deg)}
+details p{font-size:12px;line-height:1.85;color:#5D6B82;padding:0 36px 20px 2px;margin-top:-4px}
+
+/* ===== 下载 ===== */
+.download{position:relative;background:#050B15;overflow:hidden;padding:96px 0 0}
+.download::before{
+  content:"";position:absolute;inset:0;
+  background:radial-gradient(46% 60% at 72% 18%,rgba(11,87,208,.36),transparent 72%),
+             radial-gradient(40% 50% at 8% 90%,rgba(0,163,196,.12),transparent 72%);
+}
+.dl-panel{
+  position:relative;display:grid;grid-template-columns:1.08fr .92fr;gap:40px;
+  padding:52px 48px;border-radius:32px;
+  background:linear-gradient(145deg,rgba(255,255,255,.10),rgba(255,255,255,.035));
+  border:1px solid rgba(255,255,255,.18);
+  box-shadow:0 40px 90px rgba(0,0,0,.40), inset 0 1px 0 rgba(255,255,255,.22);
+  backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);overflow:hidden;
+}
+.dl-panel::after{content:"";position:absolute;width:280px;height:280px;right:-90px;top:-110px;border-radius:50%;background:rgba(46,124,246,.20);filter:blur(50px);pointer-events:none}
+.dl-left{position:relative;z-index:1}
+.dl-left h2{font-size:clamp(32px,4vw,52px);line-height:1.1;letter-spacing:-.04em;margin:14px 0 18px;font-weight:700}
+.dl-left h2 em{font-style:normal;color:#9FC4FF}
+.dl-left p{font-size:13.5px;line-height:1.85;color:rgba(236,244,255,.60);max-width:470px}
+.dl-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:28px}
+.pkg{margin-top:24px;display:flex;align-items:center;gap:10px;padding:8px 8px 8px 12px;border-radius:11px;width:fit-content;background:rgba(0,0,0,.24);border:1px solid rgba(255,255,255,.10)}
+.pkg code{font-size:11px;color:rgba(255,255,255,.54);letter-spacing:.02em}
+.pkg button{border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);border-radius:7px;padding:4px 8px;font-size:9.5px;color:rgba(255,255,255,.58);cursor:pointer}
+.pkg button:hover{background:rgba(255,255,255,.12)}
+.dl-right{position:relative;z-index:1;display:flex;flex-direction:column;justify-content:center}
+.spec{border-top:1px solid rgba(255,255,255,.10)}
+.spec-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:13px 0;border-bottom:1px solid rgba(255,255,255,.08);font-size:11.5px}
+.spec-row span{color:rgba(255,255,255,.42)}
+.spec-row b{color:rgba(255,255,255,.82);font-weight:500}
+.spec-row .hash{font-family:ui-monospace,Menlo,monospace;font-size:9.5px;color:rgba(255,255,255,.50);letter-spacing:.02em}
+.install-note{margin-top:18px;display:flex;gap:9px;align-items:flex-start}
+.install-note svg{width:14px;height:14px;color:#84B2FF;flex:none;margin-top:2px}
+.install-note span{font-size:10px;line-height:1.7;color:rgba(255,255,255,.40)}
+
+footer{position:relative;padding:40px 0 34px;background:#050B15}
+.foot{display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap;border-top:1px solid rgba(255,255,255,.07);padding-top:24px}
+.foot-brand{display:flex;align-items:center;gap:10px}
+.foot-brand img{width:28px;height:28px;border-radius:50%}
+.foot-brand span{font-size:12px;color:rgba(255,255,255,.42)}
+.foot-links{display:flex;gap:22px;flex-wrap:wrap}
+.foot-links a{font-size:10.5px;color:rgba(255,255,255,.38)}
+.foot-links a:hover{color:rgba(255,255,255,.72)}
+.foot-copy{font-size:10px;color:rgba(255,255,255,.26)}
+.foot-legal{margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.05)}
+.foot-legal span{font-size:9px;line-height:1.7;color:rgba(255,255,255,.24)}
+
+/* 动效 */
+.reveal{opacity:0;transform:translateY(18px);transition:opacity .7s ease,transform .7s ease}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *{animation:none!important;transition:none!important}
+  .reveal{opacity:1;transform:none}
+}
+
+/* 响应式 */
+@media (max-width:1020px){
+  .hero-grid{grid-template-columns:1fr;gap:46px}
+  .hero-sub{max-width:640px}
+  .stage{min-height:620px}
+  .fc-1{left:0}.fc-2{right:0}.fc-3{left:0}
+  .stats{grid-template-columns:repeat(2,1fr);gap:22px 0}
+  .stat:nth-child(3){border-left:0;padding-left:0}
+  .design-grid{grid-template-columns:1fr;gap:40px}
+  .dialog-stage{min-height:400px}
+  .features{grid-template-columns:repeat(2,1fr)}
+  .timeline{grid-template-columns:repeat(2,1fr);gap:30px 14px}
+  .timeline::before{display:none}
+  .faq-grid{grid-template-columns:1fr;gap:28px}
+  .dl-panel{grid-template-columns:1fr;padding:40px 32px}
+}
+@media (max-width:760px){
+  .container{width:calc(100% - 36px)}
+  .nav-links,.nav-version{display:none}
+  .hero{padding-top:46px}
+  .hero h1{font-size:clamp(38px,11vw,54px)}
+  .stage{min-height:560px}
+  .win{width:290px;height:580px}
+  .float-card{display:none}
+  .win-wrap{transform:none}
+  .hero-actions .btn{width:100%}
+  .hero-actions{gap:10px}
+  .stats{margin-top:46px;padding:18px 0}
+  .stat{padding:0 14px}
+  .stat b{font-size:22px}
+  .section{padding:76px 0}
+  .features{grid-template-columns:1fr}
+  .checklist{grid-template-columns:1fr}
+  .timeline{grid-template-columns:1fr;gap:22px}
+  .t-dot{width:66px;height:66px}
+  .t-item{display:grid;grid-template-columns:66px 1fr;column-gap:18px;align-items:center}
+  .t-item h4{margin:0 0 3px;grid-column:2}
+  .t-item p{grid-column:2}
+  .note{padding:18px}
+  .dl-panel{padding:32px 22px;border-radius:24px}
+  .dl-left h2{font-size:34px}
+  .spec-row{font-size:10.5px}
+  .hash{display:block;font-size:8.5px}
+  .foot{flex-direction:column;align-items:flex-start;gap:16px}
+}
+</style>
+</head>
+<body>
+
+<!-- 移动端拦截页（防绕过加固） -->
+<div id="block">
+  <div class="box">
+    <div class="big">🖥</div>
+    <h2>请在电脑上打开</h2>
+    <p>ApLt PC 官网为桌面端设计，请使用 Windows / Mac 电脑浏览器访问，手机与平板暂不支持浏览。</p>
+  </div>
+</div>
+
+<div id="app">
+
+<!-- ===== 导航 ===== -->
+<div class="nav-wrap">
+  <div class="container">
+    <nav class="nav">
+      <a class="brand" href="#top" aria-label="ApLt PC 首页">
+        <img src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/V9KKbfCDfoMojtx7DEDckPA7n7g" alt="ApLt PC 图标">
+        <span class="brand-name"><strong>ApLt PC</strong><small>APP LIST · WINDOWS</small></span>
+      </a>
+      <div class="nav-links">
+        <a href="#features">功能</a>
+        <a href="#design">设计</a>
+        <a href="#compat">兼容</a>
+        <a href="#faq">问答</a>
+      </div>
+      <div class="nav-right">
+        <span class="nav-version">v1.0 · 9.5 MB</span>
+        <a class="btn btn-primary btn-small" href="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/TnalbRZ6homFgExQSIncNyrgnPh" download="ApLtPC.exe" target="_blank">
+          下载 EXE
+          <svg viewBox="0 0 24 24" fill="none"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 20h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </a>
+      </div>
+    </nav>
+  </div>
+</div>
+
+<!-- ===== 首屏 ===== -->
+<header class="hero" id="top">
+  <div class="hero-bg"><span class="orb orb-a"></span><span class="orb orb-b"></span></div>
+  <div class="container">
+    <div class="hero-grid">
+      <div class="hero-copy">
+        <span class="eyebrow"><span class="dot">M3</span>WINDOWS · 原生桌面 · 9.5 MB</span>
+        <h1>本机程序，<br><em>本该这么干净。</em></h1>
+        <p class="hero-sub">
+          ApLt PC 只做 Windows 程序与进程管理这一件事。名称、版本、发布者、安装路径一目了然；需要时，再 <strong>结束进程</strong> 或给敏感程序加上 <strong>访问锁</strong>。
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/TnalbRZ6homFgExQSIncNyrgnPh" download="ApLtPC.exe" target="_blank">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 20h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            下载 ApLt PC · 9.5 MB
+          </a>
+          <a class="btn btn-ghost" href="#features">看看它有什么</a>
+        </div>
+        <div class="hero-meta">
+          <span><i></i>Windows 10 / 11</span>
+          <span><i></i>无广告</span>
+          <span><i></i>无网络请求</span>
+          <span><i></i>原生编译</span>
+        </div>
+      </div>
+
+      <div class="stage">
+        <div class="win-wrap">
+          <div class="win">
+            <div class="screen">
+              <div class="win-titlebar"><span class="wd r"></span><span class="wd y"></span><span class="wd g"></span><span class="wt">ApLt PC — 应用管理</span></div>
+              <div class="app-top">
+                <div class="app-title">
+                  <img src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/V9KKbfCDfoMojtx7DEDckPA7n7g" alt="">
+                  <span class="txt"><strong>应用列表</strong><small>APLT PC</small></span>
+                </div>
+                <span class="icon-btn"><svg viewBox="0 0 24 24" fill="none"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+              </div>
+              <div class="search">
+                <svg viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="1.8"/></svg>
+                搜索程序名称、发布者、路径
+              </div>
+              <div class="filters"><span class="chip active">全部程序</span><span class="chip">已安装</span><span class="chip">运行进程</span></div>
+              <div class="list-head"><span>共 128 个程序</span><span>按名称</span></div>
+              <div class="list">
+                <div class="row"><span class="appicon a"><span>设</span></span><span class="info"><strong>系统设置</strong><small>com.microsoft.settings</small></span><span class="size">15.2 MB</span></div>
+                <div class="row"><span class="appicon b"><span>相</span></span><span class="info"><strong>相册</strong><small>com.microsoft.photos</small></span><span class="size">8.4 MB</span></div>
+                <div class="row"><span class="appicon c"><span>相</span></span><span class="info"><strong>相机</strong><small>com.microsoft.camera</small></span><span class="size">12.7 MB</span></div>
+                <div class="row"><span class="appicon d"><span>文</span></span><span class="info"><strong>文件资源管理器</strong><small>com.microsoft.explorer</small></span><span class="size">6.8 MB</span></div>
+                <div class="row"><span class="appicon e"><span>音</span></span><span class="info"><strong>音乐</strong><small>com.microsoft.music</small></span><span class="size">4.5 MB</span></div>
+              </div>
+              <div class="app-bottom"><span>已加载 128 个程序</span><strong>点击查看详情 →</strong></div>
+            </div>
+          </div>
+        </div>
+        <div class="float-card fc-1">
+          <span class="fc-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M4 6h16M4 12h16M4 18h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+          <span class="fc-text"><span>索引完成</span><strong>128 个程序</strong></span>
+        </div>
+        <div class="float-card fc-2">
+          <span class="fc-icon"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="1.8"/><path d="M12 8v4l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+          <span class="fc-text"><span class="dot-green"></span><strong>进程监控中</strong></span>
+        </div>
+        <div class="float-card fc-3">
+          <span class="fc-icon"><svg viewBox="0 0 24 24" fill="none"><rect x="5" y="10" width="14" height="10" rx="3" stroke="currentColor" stroke-width="1.8"/><path d="M8.5 10V7.5a3.5 3.5 0 0 1 7 0V10" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="15" r="1.3" fill="currentColor"/></svg></span>
+          <span class="fc-text"><span>程序锁已启用</span><strong>敏感程序已加锁</strong></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="stats reveal">
+      <div class="stat"><b>9.5<small>MB</small></b><span>单文件绿色版</span></div>
+      <div class="stat"><b>0<small>条</small></b><span>广告与统计 SDK</span></div>
+      <div class="stat"><b>x64</b><span>原生编译 · 免运行库</span></div>
+      <div class="stat"><b>100<small>%</small></b><span>数据留在本机</span></div>
+    </div>
+  </div>
+</header>
+
+<!-- ===== 功能 ===== -->
+<section class="section light" id="features">
+  <div class="container">
+    <div class="section-head reveal">
+      <span class="kicker"><span class="k-line"></span>CORE FEATURES</span>
+      <h2>该有的都有，<br><em>不该有的一样没有。</em></h2>
+      <p class="lead">只围绕「本机程序与进程」这一条主线做深。没有社区、没有推荐、没有推送，也没有为了占位而存在的页面。</p>
+    </div>
+
+    <div class="features">
+      <article class="card reveal">
+        <span class="ico"><svg viewBox="0 0 24 24" fill="none"><path d="M4 6h16M4 11h16M4 16h9" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="19" cy="18" r="2.2" stroke="currentColor" stroke-width="1.6"/></svg></span>
+        <h3>一眼看清</h3>
+        <p>程序名、版本号、发布者、安装路径、占用体积，全部排在同一行，按名称或关键字快速定位。</p>
+        <span class="snip mono">com.microsoft.settings · 15.2 MB · 已安装</span>
+      </article>
+
+      <article class="card reveal">
+        <span class="ico"><svg viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="6.6" stroke="currentColor" stroke-width="1.9"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></span>
+        <h3>搜索即所得</h3>
+        <p>输入程序名、发布者或路径片段，列表实时收敛；已安装与运行进程可以分开看，也能一键切换。</p>
+        <span class="snip">输入 “camera” → 立即定位到相机</span>
+      </article>
+
+      <article class="card reveal">
+        <span class="ico"><svg viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="16" rx="3" stroke="currentColor" stroke-width="1.7"/><path d="M8 9h8M8 13h8M8 17h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+        <h3>进程管理</h3>
+        <p>列出正在运行的进程，按内存占用排序，显示 PID、内存与会话；选中即可结束进程及其子进程。</p>
+        <span class="snip">PID · 内存 · 结束进程</span>
+      </article>
+
+      <article class="card reveal">
+        <span class="ico"><svg viewBox="0 0 24 24" fill="none"><rect x="5" y="10" width="14" height="10" rx="3" stroke="currentColor" stroke-width="1.8"/><path d="M8.5 10V7.5a3.5 3.5 0 0 1 7 0V10" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="15" r="1.3" fill="currentColor"/></svg></span>
+        <h3>一把访问锁</h3>
+        <p>主密码加盐哈希存储，按 exe 名给敏感程序加锁；被锁程序启动时弹出密码校验，验证通过后短时放行。</p>
+        <span class="snip">主密码 · 按 exe 加锁 · 启动校验</span>
+      </article>
+
+      <article class="card reveal">
+        <span class="ico"><svg viewBox="0 0 24 24" fill="none"><path d="M14 4h6v6M20 4l-9 9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M20 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+        <h3>直达目录与卸载</h3>
+        <p>一键打开程序安装目录，或调用系统自带的卸载程序；详情页保留完整的版本与路径信息。</p>
+        <span class="snip">打开目录 · 系统卸载</span>
+      </article>
+
+      <article class="card reveal">
+        <span class="ico"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3a7 7 0 0 0-7 7c0 2.4 1.2 4.2 3 5.4V18a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2v-2.6c1.8-1.2 3-3 3-5.4a7 7 0 0 0-7-7Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M10 21h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+        <h3>纯本地运行</h3>
+        <p>不申请联网权限，不登录账号，不上传任何程序清单；配置与锁定清单只保存在本机配置文件中。</p>
+        <span class="snip">无网络请求 · 无账号 · 本机存储</span>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 设计 ===== -->
+<section class="section design dark" id="design">
+  <div class="container">
+    <div class="design-grid">
+      <div class="reveal">
+        <span class="kicker kicker-dark"><span class="k-line"></span>DESIGN SYSTEM</span>
+        <h2>原生桌面，<br><em>蓝色玻璃版。</em></h2>
+        <p class="lead">界面基于 Go + Gio 静态编译，浅色玻璃卡片、大圆角与清晰层级；窗口可自由缩放，在笔记本与台式机上都保持一致观感。</p>
+        <div class="checklist">
+          <div class="check"><span class="tick"><svg viewBox="0 0 24 24" fill="none"><path d="m5 12 4 4L19 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span><span>静态编译，无需额外运行库</span></div>
+          <div class="check"><span class="tick"><svg viewBox="0 0 24 24" fill="none"><path d="m5 12 4 4L19 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span><span>列表、卡片、弹窗统一组件样式</span></div>
+          <div class="check"><span class="tick"><svg viewBox="0 0 24 24" fill="none"><path d="m5 12 4 4L19 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span><span>跟随系统 DPI 缩放</span></div>
+          <div class="check"><span class="tick"><svg viewBox="0 0 24 24" fill="none"><path d="m5 12 4 4L19 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span><span>浅色玻璃与中文界面</span></div>
+        </div>
+        <div class="palette" aria-label="主题色板">
+          <span class="swatch"><i style="background:#0B57D0"></i><span>#0B57D0</span></span>
+          <span class="swatch"><i style="background:#2E7CF6"></i><span>#2E7CF6</span></span>
+          <span class="swatch"><i style="background:#00A3C4"></i><span>#00A3C4</span></span>
+          <span class="swatch"><i style="background:linear-gradient(145deg,rgba(255,255,255,.35),rgba(255,255,255,.10))"></i><span>GLASS</span></span>
+        </div>
+      </div>
+
+      <div class="dialog-stage reveal">
+        <span class="dialog-glow"></span>
+        <div class="dialog">
+          <div class="dialog-head"><h4>查看范围</h4><span>PC</span></div>
+          <p class="dialog-desc">选择程序列表的展示范围。切换后列表会按所选范围实时收敛。</p>
+          <div class="option selected"><span class="radio on"></span><span class="opt-text"><strong>全部程序</strong><small>已安装软件与运行进程合并展示</small></span></div>
+          <div class="option"><span class="radio"></span><span class="opt-text"><strong>仅已安装</strong><small>读取注册表中的已安装程序</small></span></div>
+          <div class="option"><span class="radio"></span><span class="opt-text"><strong>仅运行进程</strong><small>按内存占用排序的活动进程</small></span></div>
+          <div class="dialog-foot"><span class="d-btn">取消</span><span class="d-btn primary">保存</span></div>
+        </div>
+        <span class="dialog-note">桌面组件 · 28dp 圆角 · 玻璃背景</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 兼容 ===== -->
+<section class="section compat" id="compat">
+  <div class="container">
+    <div class="section-head reveal">
+      <span class="kicker"><span class="k-line"></span>COMPATIBILITY</span>
+      <h2>从 Windows 10，<br><em>一路向上兼容。</em></h2>
+      <p class="lead">面向 64 位 Windows 10 与 Windows 11 构建；不附带多余运行库，下载解压即可运行。</p>
+    </div>
+
+    <div class="timeline">
+      <div class="t-item reveal"><span class="t-dot"><b>10</b></span><h4>基础运行</h4><p>软件浏览、搜索、详情、进程管理、程序锁全部可用。</p></div>
+      <div class="t-item reveal"><span class="t-dot"><b>11</b></span><h4>新系统适配</h4><p>在 Windows 11 上以原生窗口样式运行，跟随系统 DPI 缩放。</p></div>
+      <div class="t-item reveal"><span class="t-dot"><b>x64</b></span><h4>架构要求</h4><p>仅提供 64 位版本；32 位系统暂不支持。</p></div>
+      <div class="t-item reveal"><span class="t-dot"><b>9.5M</b></span><h4>绿色单文件</h4><p>单 exe 免安装，配置存于 %APPDATA%，删除即清理。</p></div>
+    </div>
+
+    <div class="note reveal">
+      <span class="note-ico"><svg viewBox="0 0 24 24" fill="none"><path d="M12 8v5M12 17h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M10.3 3.8 2.7 17a2 2 0 0 0 1.7 3h15.2a2 2 0 0 0 1.7-3L13.7 3.8a2 2 0 0 0-3.4 0Z" stroke="currentColor" stroke-width="1.6"/></svg></span>
+      <span class="note-text">
+        <strong>兼容边界，说清楚</strong>
+        <p>最低是 <b>Windows 10 64 位</b>。程序通过系统接口读取已安装软件与进程信息；不依赖 Root、Shizuku 或手机特权通道，那些是原安卓版的能力，PC 版无法迁移。</p>
+      </span>
+    </div>
+  </div>
+</section>
+
+<!-- ===== FAQ ===== -->
+<section class="section faq-section" id="faq">
+  <div class="container">
+    <div class="faq-grid">
+      <div class="faq-left reveal">
+        <span class="kicker"><span class="k-line"></span>QUESTIONS</span>
+        <h2>你可能<br>想问的。</h2>
+        <p>没有藏起来的收费项，也没有「猜你喜欢」。下面是使用前最值得知道的四件事。</p>
+        <a href="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/TnalbRZ6homFgExQSIncNyrgnPh" download="ApLtPC.exe" target="_blank">直接下载，自己看 →</a>
+      </div>
+      <div class="faq-list reveal">
+        <details open>
+          <summary><span>需要安装额外运行库吗？</span><span class="plus"><svg viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.8"/></svg></span></summary>
+          <p>不需要。程序为静态编译的 64 位单文件，Go 运行时已打包进 exe；在 Windows 10 / 11 上双击即可启动，无需安装 .NET、Java 或其他依赖。</p>
+        </details>
+        <details>
+          <summary><span>会上传我的电脑程序列表吗？</span><span class="plus"><svg viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.8"/></svg></span></summary>
+          <p>不会。所有扫描与解析都在本机完成，程序不发起联网请求；锁定清单与主密码哈希只保存在本机配置文件中。</p>
+        </details>
+        <details>
+          <summary><span>程序锁是怎么工作的？</span><span class="plus"><svg viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.8"/></svg></span></summary>
+          <p>先设置主密码（加盐 SHA-256 哈希存储），再按 exe 文件名把敏感程序加入清单。后台轮询发现被锁程序启动时，弹出密码框；验证通过后短时放行，取消或密码错误则关闭该进程。</p>
+        </details>
+        <details>
+          <summary><span>和手机版 ApLt 有什么不同？</span><span class="plus"><svg viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.8"/></svg></span></summary>
+          <p>手机版面向安卓，依赖 Shizuku / Root 做停用、卸载等特权操作，并支持指纹解锁；PC 版面向 Windows，管理本机程序与进程，按 exe 名加访问锁。两者平台不同，能力不能直接互换。</p>
+        </details>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 下载 ===== -->
+<section class="download" id="download">
+  <div class="container">
+    <div class="dl-panel reveal">
+      <div class="dl-left">
+        <span class="kicker kicker-dark"><span class="k-line"></span>GET APLT</span>
+        <h2>把干净的那一版，<br><em>留在电脑上。</em></h2>
+        <p>一个单文件程序，没有广告，没有账号，没有联网请求。打开就能看到这台电脑上每一个程序的真实样子。</p>
+        <div class="dl-actions">
+          <a class="btn btn-primary" href="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/TnalbRZ6homFgExQSIncNyrgnPh" download="ApLtPC.exe" target="_blank">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 20h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            下载 ApLt PC v1.0
+          </a>
+          <a class="btn btn-ghost" href="#compat">先看兼容说明</a>
+        </div>
+        <div class="pkg">
+          <code>ApLtPC.exe</code>
+          <button type="button" id="copyPkg">复制文件名</button>
+        </div>
+      </div>
+      <div class="dl-right">
+        <div class="spec">
+          <div class="spec-row"><span>版本</span><b>1.0 · 绿色单文件</b></div>
+          <div class="spec-row"><span>安装包</span><b>约 9.5 MB · 免安装</b></div>
+          <div class="spec-row"><span>系统</span><b>Windows 10 / 11 · x64</b></div>
+          <div class="spec-row"><span>形态</span><b>单 exe · 配置存本机</b></div>
+          <div class="spec-row"><span>文件头</span><b class="hash">PE32+ GUI x86-64</b></div>
+        </div>
+        <div class="install-note">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M12 8v5M12 17h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.5"/></svg>
+          <span>首次运行若被安全软件拦截，属未签名程序的正常提示，可选择允许运行；删除 %APPDATA%\ApLtPC 目录即可重置程序锁。</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="container">
+    <div class="foot">
+      <div class="foot-brand">
+        <img src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/V9KKbfCDfoMojtx7DEDckPA7n7g" alt="ApLt PC">
+        <span>ApLt PC · 一个只做本机程序与进程管理的小工具</span>
+      </div>
+      <div class="foot-links">
+        <a href="#features">功能</a>
+        <a href="#design">设计</a>
+        <a href="#compat">兼容</a>
+        <span style="font-size:10.5px;color:rgba(255,255,255,.38)">Go · Gio 静态编译</span>
+      </div>
+      <span class="foot-copy">© <span id="year">2026</span> ApLt PC. 无广告，无网络请求。</span>
+    </div>
+    <div class="foot-legal"><span>Windows 是 Microsoft Corporation 的商标。本项目为独立重写的桌面工具，与原安卓版 ApLt 及任何平台方无隶属或背书关系。</span></div>
+  </div>
+</footer>
+
+</div><!-- /#app -->
+
+<script>
+// 年份
+document.getElementById('year').textContent = new Date().getFullYear();
+
+// 复制文件名
+(function(){
+  var btn = document.getElementById('copyPkg');
+  if(!btn) return;
+  btn.addEventListener('click', function(){
+    var text = 'ApLtPC.exe';
+    function done(){ btn.textContent = '已复制'; setTimeout(function(){ btn.textContent = '复制文件名'; }, 1600); }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(done).catch(fallback);
+    } else { fallback(); }
+    function fallback(){
+      var t = document.createElement('textarea');
+      t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
+      document.body.appendChild(t); t.select();
+      try { document.execCommand('copy'); done(); } catch(e) { btn.textContent = '复制失败'; }
+      document.body.removeChild(t);
+    }
+  });
+})();
+
+// 滚动进入动效
+(function(){
+  var prefers = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var items = document.querySelectorAll('.reveal');
+  if(prefers || !('IntersectionObserver' in window)){
+    items.forEach(function(el){ el.classList.add('in'); });
+    return;
+  }
+  var io = new IntersectionObserver(function(entries){
+    entries.forEach(function(en){
+      if(en.isIntersecting){ en.target.classList.add('in'); io.unobserve(en.target); }
+    });
+  }, {threshold:.12, rootMargin:'0px 0px -40px 0px'});
+  items.forEach(function(el){ io.observe(el); });
+})();
+</script>
+
+<script>
+// ===== 桌面端防绕过加固：拦截层被删 / 被改 / 标记被移除时自动恢复 =====
+(function(){
+  var root = document.documentElement;
+  var BLOCK_INNER =
+    '<div class="box">' +
+      '<div class="big">🖥</div>' +
+      '<h2>请在电脑上打开</h2>' +
+      '<p>ApLt PC 官网为桌面端设计，请使用 Windows / Mac 电脑浏览器访问，手机与平板暂不支持浏览。</p>' +
+    '</div>';
+
+  function detectDesktop(){
+    var ua = (navigator.userAgent || '').toLowerCase();
+    var platform = (navigator.platform || '').toLowerCase();
+    var touch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+    var mobileUA = /android|iphone|ipad|ipod|mobile|harmonyos|windows phone|miui|huawei|honor|oppo|vivo|oneplus|realme/.test(ua);
+    var mobilePlatform = /android|iphone|ipad|ipod/.test(platform);
+    var narrow = window.innerWidth < 768;
+    return !(mobileUA || mobilePlatform || (touch && narrow));
+  }
+
+  function ensureBlock(){
+    var b = document.getElementById('block');
+    if(!b){
+      b = document.createElement('div');
+      b.id = 'block';
+      b.innerHTML = BLOCK_INNER;
+      document.body.appendChild(b);
+    }
+    return b;
+  }
+
+  var enforcing = false;
+  function enforce(){
+    if(enforcing) return;
+    enforcing = true;
+    var desktop = detectDesktop();
+    window.__isDesktop = desktop;
+    var app = document.getElementById('app');
+    if(desktop){
+      root.classList.remove('block');
+      root.classList.add('allow');
+      var b = document.getElementById('block');
+      if(b){ b.style.display = 'none'; }
+      if(app){ app.style.display = ''; }
+    } else {
+      root.classList.remove('allow');
+      root.classList.add('block');
+      var blk = ensureBlock();
+      blk.style.display = 'flex';
+      if(app){ app.style.display = 'none'; }
+    }
+    enforcing = false;
+  }
+
+  var observer = new MutationObserver(function(){ enforce(); });
+  observer.observe(root, { attributes: true, attributeFilter: ['class','style'] });
+  observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class','style','id'] });
+
+  setInterval(enforce, 1200);
+  window.addEventListener('resize', enforce);
+  window.addEventListener('orientationchange', enforce);
+  document.addEventListener('DOMContentLoaded', enforce);
+  enforce();
+})();
+</script>
+</body>
+</html>
